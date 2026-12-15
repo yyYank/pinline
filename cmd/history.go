@@ -95,7 +95,7 @@ func runHistory(deps historyDeps, stdout, stderr io.Writer) error {
 	selected := result.Selected()
 	quoted := document.ToBlockquote(selected.Text)
 
-	edited, err := editInTempFile("pinline-history-*.md", quoted, deps.Getenv, deps.OpenEditor, stderr)
+	edited, err := editInTempFile("pinline-history-*.md", quoted, deps.Getenv, deps.OpenEditor)
 	if err != nil {
 		return err
 	}

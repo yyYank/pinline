@@ -163,8 +163,9 @@ type openEditorFunc func(command []string, path string) error
 // (os.Stdin/os.Stdout/os.Stderr) を使って editor.OpenInteractive を呼び出す。
 // stdin/stdout がパイプの場合（`answer | pinline` 等）でも、
 // git が $EDITOR を起動する際と同様に /dev/tty へ接続し直してから
-// エディタを起動する。
+// エディタを起動する。起動前に開くファイルとエディタを stderr に表示する。
 func defaultOpenEditor(command []string, path string) error {
+	fmt.Fprintf(os.Stderr, "Opening %s with %v...\n", path, command)
 	return editor.OpenInteractive(command, path, os.Stdin, os.Stdout, os.Stderr, editor.DefaultInteractiveOptions())
 }
 
@@ -189,7 +190,7 @@ func run(src inputSource, stdout, stderr io.Writer, getenv func(string) string, 
 
 	quoted := document.ToBlockquote(input)
 
-	edited, err := editInTempFile("pinline-*.md", quoted, getenv, openEditor, stderr)
+	edited, err := editInTempFile("pinline-*.md", quoted, getenv, openEditor)
 	if err != nil {
 		return err
 	}

@@ -111,3 +111,18 @@ func TestRunHistory_HTML_TmuxPopupPassesFlag(t *testing.T) {
 		t.Errorf("tmux args = %q, want to contain --html", got)
 	}
 }
+
+// --html のときは $EDITOR を開く旨の「Opening ... with [vi]」を表示しないこと
+func TestRun_HTML_DoesNotAnnounceEditor(t *testing.T) {
+	src := inputSource{AILog: fakeAILog{text: "REST を使う。"}}
+	var stdout, stderr bytes.Buffer
+
+	err := run(src, &stdout, &stderr, func(string) string { return "" }, browserOpenEditor(replyLauncher("")), nil)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	if strings.Contains(stderr.String(), "Opening") {
+		t.Errorf("stderr = %q, want no editor announcement", stderr.String())
+	}
+}
