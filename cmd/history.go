@@ -93,38 +93,16 @@ func runHistory(deps historyDeps, stdout, stderr io.Writer) error {
 	selected := result.Selected()
 	quoted := document.ToBlockquote(selected.Text)
 
-	tmpFile, err := os.CreateTemp("", "pinline-history-*.md")
+	edited, err := editInTempFile("pinline-history-*.md", quoted, deps.Getenv, deps.OpenEditor, stderr)
 	if err != nil {
-		return fmt.Errorf("failed to create temp file: %w", err)
-	}
-	tmpPath := tmpFile.Name()
-	defer os.Remove(tmpPath)
-
-	if _, err := tmpFile.WriteString(quoted); err != nil {
-		tmpFile.Close()
-		return fmt.Errorf("failed to write temp file: %w", err)
-	}
-	if err := tmpFile.Close(); err != nil {
-		return fmt.Errorf("failed to close temp file: %w", err)
-	}
-
-	editorCmd := editor.ResolveCommand(deps.Getenv)
-	fmt.Fprintf(stderr, "Opening %s with %v...\n", tmpPath, editorCmd)
-
-	if err := deps.OpenEditor(editorCmd, tmpPath); err != nil {
-		return fmt.Errorf("failed to run editor: %w", err)
-	}
-
-	edited, err := os.ReadFile(tmpPath)
-	if err != nil {
-		return fmt.Errorf("failed to read edited file: %w", err)
+		return err
 	}
 
 	if deps.OutputFile != "" {
-		return os.WriteFile(deps.OutputFile, edited, 0o644)
+		return os.WriteFile(deps.OutputFile, []byte(edited), 0o644)
 	}
 
-	return transport.WriteStdout(stdout, string(edited))
+	return transport.WriteStdout(stdout, edited)
 }
 
 func (d historyDeps) inTmux() bool {

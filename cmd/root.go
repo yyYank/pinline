@@ -182,43 +182,17 @@ func run(src inputSource, stdout, stderr io.Writer, getenv func(string) string, 
 
 	quoted := document.ToBlockquote(input)
 
-	tmpFile, err := os.CreateTemp("", "pinline-*.md")
+	edited, err := editInTempFile("pinline-*.md", quoted, getenv, openEditor, stderr)
 	if err != nil {
-		return fmt.Errorf("failed to create temp file: %w", err)
-	}
-	tmpPath := tmpFile.Name()
-	defer os.Remove(tmpPath)
-
-	if _, err := tmpFile.WriteString(quoted); err != nil {
-		tmpFile.Close()
-		return fmt.Errorf("failed to write temp file: %w", err)
-	}
-	if err := tmpFile.Close(); err != nil {
-		return fmt.Errorf("failed to close temp file: %w", err)
+		return err
 	}
 
-	editorCmd := editor.ResolveCommand(getenv)
-	fmt.Fprintf(stderr, "Opening %s with %v...\n", tmpPath, editorCmd)
-
-	// エディタ自体の対話的な入出力は、pinline プロセス自身の stdin/stdout は
-	// AI 回答の読み込みと編集済み Markdown の返却専用に使うため使わない。
-	// openEditor（本番では defaultOpenEditor）が必要に応じて /dev/tty 等へ
-	// 接続してエディタを起動する。
-	if err := openEditor(editorCmd, tmpPath); err != nil {
-		return fmt.Errorf("failed to run editor: %w", err)
-	}
-
-	edited, err := os.ReadFile(tmpPath)
-	if err != nil {
-		return fmt.Errorf("failed to read edited file: %w", err)
-	}
-
-	if err := transport.WriteStdout(stdout, string(edited)); err != nil {
+	if err := transport.WriteStdout(stdout, edited); err != nil {
 		return fmt.Errorf("failed to write stdout: %w", err)
 	}
 
 	if afterOutput != nil {
-		afterOutput(string(edited), stderr)
+		afterOutput(edited, stderr)
 	}
 
 	return nil
