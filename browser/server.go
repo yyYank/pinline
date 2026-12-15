@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"html/template"
 	"net"
@@ -18,10 +19,20 @@ import (
 	"github.com/yuin/goldmark"
 )
 
+// ErrCancelled はブラウザでキャンセルされたことを表す。
+var ErrCancelled = errors.New("cancelled in browser")
+
+// submission はブラウザからの送信結果。Cancelled が true なら Composed は使わない。
+type submission struct {
+	Composed  string
+	Cancelled bool
+}
+
 // Open は path の blockquote 化された Markdown をブロックに分け、127.0.0.1 の
 // 空きポートでトークン付きのページを提供する。launch にページの URL を渡して
 // ブラウザを開かせ、送信を受けたら組み立てた Markdown を path に書き込み、
-// サーバーを停止して戻る。
+// サーバーを停止して戻る。キャンセルされた場合は path を変えずに
+// ErrCancelled を返す。
 func Open(path string, launch func(url string) error) error {
 	content, err := os.ReadFile(path)
 	if err != nil {
@@ -38,7 +49,7 @@ func Open(path string, launch func(url string) error) error {
 		return fmt.Errorf("failed to listen: %w", err)
 	}
 
-	done := make(chan string, 1)
+	done := make(chan submission, 1)
 	srv := &http.Server{Handler: newHandler(token, SplitBlocks(unquote(string(content))), done)}
 	go srv.Serve(ln)
 	defer func() {
@@ -52,8 +63,11 @@ func Open(path string, launch func(url string) error) error {
 		return fmt.Errorf("failed to open browser: %w", err)
 	}
 
-	composed := <-done
-	if err := os.WriteFile(path, []byte(composed), 0o644); err != nil {
+	sub := <-done
+	if sub.Cancelled {
+		return ErrCancelled
+	}
+	if err := os.WriteFile(path, []byte(sub.Composed), 0o644); err != nil {
 		return fmt.Errorf("failed to write %s: %w", path, err)
 	}
 	return nil
@@ -61,8 +75,9 @@ func Open(path string, launch func(url string) error) error {
 
 // newHandler はページ表示（GET /）と送信（POST /submit）を扱うハンドラを返す。
 // クエリの t が token と一致しないリクエストは 403 にする。送信を受けると
-// 組み立てた Markdown を done へ一度だけ送る。
-func newHandler(token string, blocks []Block, done chan<- string) http.Handler {
+// 組み立てた Markdown を、キャンセル（POST /cancel）を受けるとその旨を
+// done へ一度だけ送る。
+func newHandler(token string, blocks []Block, done chan<- submission) http.Handler {
 	var once sync.Once
 	mux := http.NewServeMux()
 
@@ -88,7 +103,13 @@ func newHandler(token string, blocks []Block, done chan<- string) http.Handler {
 		composed := Compose(blocks, r.PostForm["reply"])
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		doneTemplate.Execute(w, composed)
-		once.Do(func() { done <- composed })
+		once.Do(func() { done <- submission{Composed: composed} })
+	})
+
+	mux.HandleFunc("POST /cancel", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		cancelTemplate.Execute(w, nil)
+		once.Do(func() { done <- submission{Cancelled: true} })
 	})
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -142,6 +163,7 @@ main { max-width: 820px; margin: 0 auto; padding: 24px 16px 96px; }
 pre { overflow-x: auto; padding: 12px; background: var(--card); border-radius: 6px; }
 textarea { box-sizing: border-box; width: 100%; min-height: 2.6em; padding: 8px; font: inherit; color: var(--fg); background: var(--card); border: 1px solid var(--quote); border-radius: 6px; resize: vertical; }
 button { font: inherit; padding: 6px 18px; border: 0; border-radius: 6px; background: var(--accent); color: #fff; cursor: pointer; }
+button.secondary { background: transparent; color: var(--muted); border: 1px solid var(--quote); }
 .actions { position: sticky; bottom: 0; padding: 12px 0; background: var(--bg); }
 `
 
@@ -151,7 +173,8 @@ var pageTemplate = template.Must(template.New("page").Parse(`<!doctype html>
 <body><main><form method="post" action="/submit?t={{.Token}}">
 {{range .Blocks}}<div class="block">{{.HTML}}</div>
 <textarea name="reply" placeholder="ここに返信"></textarea>
-{{end}}<div class="actions"><button type="submit">送信</button></div>
+{{end}}<div class="actions"><button type="submit">送信</button>
+<button type="submit" class="secondary" formaction="/cancel?t={{.Token}}" formnovalidate>キャンセル</button></div>
 </form></main></body></html>`))
 
 var doneTemplate = template.Must(template.New("done").Parse(`<!doctype html>
@@ -161,3 +184,8 @@ var doneTemplate = template.Must(template.New("done").Parse(`<!doctype html>
 <textarea id="out" readonly rows="16">{{.}}</textarea>
 <div class="actions"><button type="button" onclick="navigator.clipboard.writeText(document.getElementById('out').value)">コピー</button></div>
 </main></body></html>`))
+
+var cancelTemplate = template.Must(template.New("cancel").Parse(`<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pinline</title><style>` + baseStyle + `</style></head>
+<body><main><p>キャンセルしました。このタブは閉じてかまいません。</p></main></body></html>`))

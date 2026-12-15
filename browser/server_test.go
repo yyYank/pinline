@@ -1,6 +1,7 @@
 package browser
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -13,7 +14,7 @@ import (
 // トークン付きの GET でブロックごとの HTML と返信欄が返ること
 func TestHandler_GetRendersBlocks(t *testing.T) {
 	blocks := []Block{{Source: "# 見出し"}, {Source: "本文"}}
-	h := newHandler("tok", blocks, make(chan string, 1))
+	h := newHandler("tok", blocks, make(chan submission, 1))
 
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/?t=tok", nil))
@@ -34,7 +35,7 @@ func TestHandler_GetRendersBlocks(t *testing.T) {
 
 // トークンが違う・無いリクエストは 403 になること
 func TestHandler_RejectsBadToken(t *testing.T) {
-	h := newHandler("tok", []Block{{Source: "a"}}, make(chan string, 1))
+	h := newHandler("tok", []Block{{Source: "a"}}, make(chan submission, 1))
 
 	cases := []struct {
 		method, target string
@@ -102,5 +103,40 @@ func TestUnquote(t *testing.T) {
 	want := "a\n\nb\nc"
 	if got != want {
 		t.Errorf("unquote() = %q, want %q", got, want)
+	}
+}
+
+// キャンセルすると ErrCancelled が返り、ファイルは変わらないこと
+func TestOpen_CancelLeavesFileUnchanged(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "answer.md")
+	original := "> REST を使う。"
+	if err := os.WriteFile(path, []byte(original), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	launch := func(u string) error {
+		parsed, err := url.Parse(u)
+		if err != nil {
+			return err
+		}
+		parsed.Path = "/cancel"
+		resp, err := http.PostForm(parsed.String(), nil)
+		if err != nil {
+			return err
+		}
+		resp.Body.Close()
+		return nil
+	}
+
+	if err := Open(path, launch); !errors.Is(err, ErrCancelled) {
+		t.Fatalf("Open() error = %v, want ErrCancelled", err)
+	}
+
+	got, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != original {
+		t.Errorf("file = %q, want unchanged %q", got, original)
 	}
 }

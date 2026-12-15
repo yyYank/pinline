@@ -100,6 +100,7 @@ func isPipe(f *os.File) bool {
 // （配布時にバイナリを pi という名前でも配置する運用と組み合わせる）。
 func NewRootCmd() *cobra.Command {
 	var clipboardFlag bool
+	var htmlFlag bool
 
 	cmd := &cobra.Command{
 		Use:          "pinline",
@@ -134,11 +135,18 @@ func NewRootCmd() *cobra.Command {
 				AILog:            aiLogSource,
 			}
 
-			return run(src, cmd.OutOrStdout(), cmd.ErrOrStderr(), os.Getenv, defaultOpenEditor, afterOutput)
+			openEditor := openEditorFunc(defaultOpenEditor)
+			if htmlFlag {
+				openEditor = browserOpenEditor(defaultLaunchBrowser)
+				afterOutput = copyToClipboard(clipboard.WriteClipboard)
+			}
+
+			return run(src, cmd.OutOrStdout(), cmd.ErrOrStderr(), os.Getenv, openEditor, afterOutput)
 		},
 	}
 
 	cmd.Flags().BoolVar(&clipboardFlag, "clipboard", false, "AI 回答をクリップボードから取得する")
+	cmd.Flags().BoolVar(&htmlFlag, "html", false, "エディタの代わりにブラウザでインライン返信を書く")
 
 	cmd.AddCommand(newHistoryCmd())
 	cmd.AddCommand(newSessionsCmd())
