@@ -84,6 +84,15 @@ Claude Code / Codex
  Claude Code / Codex
 ```
 
+### Browser mode (`--html`)
+
+```sh
+pi --html
+pi history --html
+```
+
+Instead of `$EDITOR`, `pinline` starts a one-shot local server on `127.0.0.1` and opens the response in your browser, rendered as HTML with a reply box under each block. When you submit, the composed Markdown is written to stdout and copied to the clipboard, and the server stops. Cancel exits with status 0.
+
 ## Philosophy
 
 The core of `pinline` is the protocol, not the UI.
@@ -213,6 +222,15 @@ Claude Code / Codex
         ↓
  Claude Code / Codex
 ```
+
+### ブラウザモード（`--html`）
+
+```sh
+pi --html
+pi history --html
+```
+
+`$EDITOR` の代わりに `127.0.0.1` で使い捨てのローカルサーバーを起動し、AI 回答をブロックごとに HTML 表示してブラウザで開きます。各ブロックの下の返信欄に書いて送信すると、組み立てた Markdown を stdout に出力してクリップボードにもコピーし、サーバーを停止します。キャンセルした場合は終了コード 0 で終わります。
 
 ## Philosophy
 
