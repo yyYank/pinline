@@ -11,7 +11,6 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/yyYank/pinline/ailog"
-	"github.com/yyYank/pinline/clipboard"
 	"github.com/yyYank/pinline/document"
 	"github.com/yyYank/pinline/editor"
 	"github.com/yyYank/pinline/transport"
@@ -30,8 +29,6 @@ type historyDeps struct {
 	Getenv     func(string) string
 	OpenEditor openEditorFunc
 	RunTUI     func(tui.SelectorModel) (tui.SelectorModel, error)
-	// AfterOutput は stdout へ出力した後に呼ばれる（OutputFile 指定時は呼ばない）。
-	AfterOutput afterOutputFunc
 
 	HasTTY        func() bool
 	TmuxAvailable func() bool
@@ -107,18 +104,7 @@ func runHistory(deps historyDeps, stdout, stderr io.Writer) error {
 		return os.WriteFile(deps.OutputFile, []byte(edited), 0o644)
 	}
 
-	return deps.writeStdout(stdout, stderr, edited)
-}
-
-// writeStdout は text を stdout へ出力し、AfterOutput があれば続けて呼ぶ。
-func (d historyDeps) writeStdout(stdout, stderr io.Writer, text string) error {
-	if err := transport.WriteStdout(stdout, text); err != nil {
-		return err
-	}
-	if d.AfterOutput != nil {
-		d.AfterOutput(text, stderr)
-	}
-	return nil
+	return transport.WriteStdout(stdout, edited)
 }
 
 func (d historyDeps) inTmux() bool {
@@ -179,7 +165,7 @@ func (d historyDeps) runViaTmuxPopup(stdout, stderr io.Writer) error {
 		return errHistoryCancelled
 	}
 
-	return d.writeStdout(stdout, stderr, string(result))
+	return transport.WriteStdout(stdout, string(result))
 }
 
 func newHistoryCmd() *cobra.Command {
@@ -208,7 +194,6 @@ func newHistoryCmd() *cobra.Command {
 			if htmlFlag {
 				deps.HTML = true
 				deps.OpenEditor = browserOpenEditor(defaultLaunchBrowser)
-				deps.AfterOutput = copyToClipboard(clipboard.WriteClipboard)
 			}
 
 			return runHistory(deps, cmd.OutOrStdout(), cmd.ErrOrStderr())

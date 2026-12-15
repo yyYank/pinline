@@ -138,7 +138,6 @@ func NewRootCmd() *cobra.Command {
 			openEditor := openEditorFunc(defaultOpenEditor)
 			if htmlFlag {
 				openEditor = browserOpenEditor(defaultLaunchBrowser)
-				afterOutput = copyToClipboard(clipboard.WriteClipboard)
 			}
 
 			return run(src, cmd.OutOrStdout(), cmd.ErrOrStderr(), os.Getenv, openEditor, afterOutput)

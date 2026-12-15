@@ -140,3 +140,27 @@ func TestOpen_CancelLeavesFileUnchanged(t *testing.T) {
 		t.Errorf("file = %q, want unchanged %q", got, original)
 	}
 }
+
+// POST /compose は組み立て結果をテキストで返すだけで、送信扱いにはしないこと
+func TestHandler_ComposeDoesNotSubmit(t *testing.T) {
+	done := make(chan submission, 1)
+	h := newHandler("tok", []Block{{Source: "REST を使う。"}}, done)
+
+	req := httptest.NewRequest(http.MethodPost, "/compose?t=tok", strings.NewReader(url.Values{"reply": {"GraphQL も"}}.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", rec.Code)
+	}
+	want := "> REST を使う。\n\nGraphQL も"
+	if rec.Body.String() != want {
+		t.Errorf("body = %q, want %q", rec.Body.String(), want)
+	}
+	select {
+	case sub := <-done:
+		t.Errorf("compose was treated as submit: %+v", sub)
+	default:
+	}
+}

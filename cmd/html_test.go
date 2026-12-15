@@ -47,47 +47,18 @@ func TestRun_HTML_WritesComposedToStdout(t *testing.T) {
 	}
 }
 
-// --html のときは組み立て結果がクリップボードにもコピーされること
-func TestRun_HTML_CopiesToClipboard(t *testing.T) {
-	src := inputSource{AILog: fakeAILog{text: "REST を使う。"}}
-	var stdout, stderr bytes.Buffer
-
-	var copied string
-	write := func(_ []string, text string) error {
-		copied = text
-		return nil
-	}
-
-	err := run(src, &stdout, &stderr, func(string) string { return "" }, browserOpenEditor(replyLauncher("GraphQL も")), copyToClipboard(write))
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-
-	want := "> REST を使う。\n\nGraphQL も"
-	if copied != want {
-		t.Errorf("copied = %q, want %q", copied, want)
-	}
-}
-
-// history --html のときは選んだ履歴をブラウザで編集し、stdout に出してクリップボードにもコピーすること
+// history --html のときは選んだ履歴をブラウザで編集し、stdout に出すこと
 func TestRunHistory_HTML(t *testing.T) {
 	provider, cwd := setupTestLog(t)
 
-	var copied string
-	write := func(_ []string, text string) error {
-		copied = text
-		return nil
-	}
-
 	deps := historyDeps{
-		Provider:    provider,
-		Cwd:         cwd,
-		N:           10,
-		HasTTY:      alwaysHasTTY,
-		Getenv:      func(string) string { return "" },
-		OpenEditor:  browserOpenEditor(replyLauncher("返信")),
-		RunTUI:      fakeRunTUI(0),
-		AfterOutput: copyToClipboard(write),
+		Provider:   provider,
+		Cwd:        cwd,
+		N:          10,
+		HasTTY:     alwaysHasTTY,
+		Getenv:     func(string) string { return "" },
+		OpenEditor: browserOpenEditor(replyLauncher("返信")),
+		RunTUI:     fakeRunTUI(0),
 	}
 
 	var stdout, stderr bytes.Buffer
@@ -98,9 +69,6 @@ func TestRunHistory_HTML(t *testing.T) {
 	want := "> 三番目の回答\n\n返信"
 	if stdout.String() != want {
 		t.Errorf("stdout = %q, want %q", stdout.String(), want)
-	}
-	if copied != want {
-		t.Errorf("copied = %q, want %q", copied, want)
 	}
 }
 

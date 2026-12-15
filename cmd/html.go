@@ -3,12 +3,10 @@ package cmd
 import (
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"os/exec"
 
 	"github.com/yyYank/pinline/browser"
-	"github.com/yyYank/pinline/clipboard"
 )
 
 // browserOpenEditor は $EDITOR の代わりに、launch で開いたブラウザ上で
@@ -29,16 +27,4 @@ func browserOpenEditor(launch func(url string) error) openEditorFunc {
 func defaultLaunchBrowser(url string) error {
 	fmt.Fprintf(os.Stderr, "ブラウザで開きます: %s\n", url)
 	return exec.Command("open", url).Start()
-}
-
-// copyToClipboard は stdout 出力後に結果を write でクリップボードへ
-// コピーする afterOutputFunc を返す。失敗しても警告のみで処理は続ける。
-func copyToClipboard(write func([]string, string) error) afterOutputFunc {
-	return func(text string, stderr io.Writer) {
-		if err := write(clipboard.DefaultWriteCommand, text); err != nil {
-			fmt.Fprintf(stderr, "Warning: クリップボードへのコピーに失敗しました: %v\n", err)
-			return
-		}
-		fmt.Fprintln(stderr, "プロンプトをクリップボードにコピーしました")
-	}
 }

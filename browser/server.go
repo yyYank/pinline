@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"html/template"
+	"io"
 	"net"
 	"net/http"
 	"os"
@@ -73,7 +74,8 @@ func Open(path string, launch func(url string) error) error {
 	return nil
 }
 
-// newHandler はページ表示（GET /）と送信（POST /submit）を扱うハンドラを返す。
+// newHandler はページ表示（GET /）、送信（POST /submit）、コピー用の
+// 組み立て（POST /compose）を扱うハンドラを返す。
 // クエリの t が token と一致しないリクエストは 403 にする。送信を受けると
 // 組み立てた Markdown を、キャンセル（POST /cancel）を受けるとその旨を
 // done へ一度だけ送る。
@@ -95,6 +97,15 @@ func newHandler(token string, blocks []Block, done chan<- submission) http.Handl
 		pageTemplate.Execute(w, pageData{Token: token, Blocks: views})
 	})
 
+	mux.HandleFunc("POST /compose", func(w http.ResponseWriter, r *http.Request) {
+		if err := r.ParseForm(); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		io.WriteString(w, Compose(blocks, r.PostForm["reply"]))
+	})
+
 	mux.HandleFunc("POST /submit", func(w http.ResponseWriter, r *http.Request) {
 		if err := r.ParseForm(); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
@@ -102,7 +113,7 @@ func newHandler(token string, blocks []Block, done chan<- submission) http.Handl
 		}
 		composed := Compose(blocks, r.PostForm["reply"])
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		doneTemplate.Execute(w, composed)
+		doneTemplate.Execute(w, nil)
 		once.Do(func() { done <- submission{Composed: composed} })
 	})
 
@@ -170,20 +181,26 @@ button.secondary { background: transparent; color: var(--muted); border: 1px sol
 var pageTemplate = template.Must(template.New("page").Parse(`<!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>pinline</title><style>` + baseStyle + `</style></head>
-<body><main><form method="post" action="/submit?t={{.Token}}">
+<body><main><form id="f" method="post" action="/submit?t={{.Token}}">
 {{range .Blocks}}<div class="block">{{.HTML}}</div>
 <textarea name="reply" placeholder="ここに返信"></textarea>
 {{end}}<div class="actions"><button type="submit">送信</button>
+<button type="button" class="secondary" id="copy">コピー</button>
 <button type="submit" class="secondary" formaction="/cancel?t={{.Token}}" formnovalidate>キャンセル</button></div>
-</form></main></body></html>`))
+</form></main>
+<script>
+document.getElementById("copy").addEventListener("click", async (e) => {
+  const res = await fetch("/compose?t={{.Token}}", { method: "POST", body: new URLSearchParams(new FormData(document.getElementById("f"))) });
+  await navigator.clipboard.writeText(await res.text());
+  e.target.textContent = "コピーしました";
+  setTimeout(() => { e.target.textContent = "コピー"; }, 1500);
+});
+</script></body></html>`))
 
 var doneTemplate = template.Must(template.New("done").Parse(`<!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>pinline</title><style>` + baseStyle + `</style></head>
-<body><main><p>送信しました。このタブは閉じてかまいません。</p>
-<textarea id="out" readonly rows="16">{{.}}</textarea>
-<div class="actions"><button type="button" onclick="navigator.clipboard.writeText(document.getElementById('out').value)">コピー</button></div>
-</main></body></html>`))
+<body><main><p>送信しました。このタブは閉じてかまいません。</p></main></body></html>`))
 
 var cancelTemplate = template.Must(template.New("cancel").Parse(`<!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
