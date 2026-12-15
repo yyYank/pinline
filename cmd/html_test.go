@@ -126,3 +126,16 @@ func TestRun_HTML_DoesNotAnnounceEditor(t *testing.T) {
 		t.Errorf("stderr = %q, want no editor announcement", stderr.String())
 	}
 }
+
+// ブラウザを開くときに、URL と「送信かキャンセルまでプロンプトを受け付けない」旨を表示すること
+func TestAnnounceBrowser(t *testing.T) {
+	var stderr bytes.Buffer
+
+	announceBrowser(&stderr, "http://127.0.0.1:1234/?t=tok")
+
+	for _, want := range []string{"http://127.0.0.1:1234/?t=tok", "ブラウザで送信かキャンセルをするまで、プロンプトは受け付けません"} {
+		if !strings.Contains(stderr.String(), want) {
+			t.Errorf("stderr = %q, want to contain %q", stderr.String(), want)
+		}
+	}
+}
