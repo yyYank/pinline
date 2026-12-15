@@ -91,7 +91,7 @@ pi --html
 pi history --html
 ```
 
-Instead of `$EDITOR`, `pinline` starts a one-shot local server on `127.0.0.1` and opens the response in your browser, rendered as HTML with a reply box under each block. When you submit, the composed Markdown is written to stdout and the server stops. The separate Copy button copies the composed Markdown to the clipboard without submitting. Cancel exits with status 0.
+Instead of `$EDITOR`, `pinline` starts a one-shot local server on `127.0.0.1` and opens the response in your browser, rendered as HTML with a reply box under each block. When you submit, the composed Markdown is written to stdout and the server stops. Cancel exits with status 0.
 
 ## Philosophy
 
@@ -230,7 +230,7 @@ pi --html
 pi history --html
 ```
 
-`$EDITOR` の代わりに `127.0.0.1` で使い捨てのローカルサーバーを起動し、AI 回答をブロックごとに HTML 表示してブラウザで開きます。各ブロックの下の返信欄に書いて送信すると、組み立てた Markdown を stdout に出力してサーバーを停止します。別の「コピー」ボタンでは、送信せずに組み立てた Markdown をクリップボードへコピーできます。キャンセルした場合は終了コード 0 で終わります。
+`$EDITOR` の代わりに `127.0.0.1` で使い捨てのローカルサーバーを起動し、AI 回答をブロックごとに HTML 表示してブラウザで開きます。各ブロックの下の返信欄に書いて送信すると、組み立てた Markdown を stdout に出力してサーバーを停止します。キャンセルした場合は終了コード 0 で終わります。
 
 ## Philosophy
 
