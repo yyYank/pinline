@@ -11,6 +11,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/yyYank/pinline/ailog"
+	"github.com/yyYank/pinline/clipboard"
 	"github.com/yyYank/pinline/document"
 	"github.com/yyYank/pinline/editor"
 	"github.com/yyYank/pinline/transport"
@@ -24,9 +25,13 @@ type historyDeps struct {
 	Cwd        string
 	N          int
 	OutputFile string
+	// HTML は --html 指定の有無。tmux popup で起動し直す際に引き継ぐ。
+	HTML       bool
 	Getenv     func(string) string
 	OpenEditor openEditorFunc
 	RunTUI     func(tui.SelectorModel) (tui.SelectorModel, error)
+	// AfterOutput は stdout へ出力した後に呼ばれる（OutputFile 指定時は呼ばない）。
+	AfterOutput afterOutputFunc
 
 	HasTTY        func() bool
 	TmuxAvailable func() bool
@@ -102,7 +107,18 @@ func runHistory(deps historyDeps, stdout, stderr io.Writer) error {
 		return os.WriteFile(deps.OutputFile, []byte(edited), 0o644)
 	}
 
-	return transport.WriteStdout(stdout, edited)
+	return deps.writeStdout(stdout, stderr, edited)
+}
+
+// writeStdout は text を stdout へ出力し、AfterOutput があれば続けて呼ぶ。
+func (d historyDeps) writeStdout(stdout, stderr io.Writer, text string) error {
+	if err := transport.WriteStdout(stdout, text); err != nil {
+		return err
+	}
+	if d.AfterOutput != nil {
+		d.AfterOutput(text, stderr)
+	}
+	return nil
 }
 
 func (d historyDeps) inTmux() bool {
@@ -141,6 +157,9 @@ func (d historyDeps) runViaTmuxPopup(stdout, stderr io.Writer) error {
 		"display-popup", "-E", "-w", "90%", "-h", "90%", "-d", d.Cwd, "--",
 		exe, "history", "-n", strconv.Itoa(d.N), "--_output", outputPath,
 	}
+	if d.HTML {
+		args = append(args, "--html")
+	}
 	cmd := exec.Command("tmux", args...)
 	cmd.Stdin = nil
 	if f, ok := stderr.(*os.File); ok {
@@ -160,12 +179,13 @@ func (d historyDeps) runViaTmuxPopup(stdout, stderr io.Writer) error {
 		return errHistoryCancelled
 	}
 
-	return transport.WriteStdout(stdout, string(result))
+	return d.writeStdout(stdout, stderr, string(result))
 }
 
 func newHistoryCmd() *cobra.Command {
 	var n int
 	var outputFile string
+	var htmlFlag bool
 
 	cmd := &cobra.Command{
 		Use:   "history",
@@ -185,12 +205,18 @@ func newHistoryCmd() *cobra.Command {
 				HasTTY:        defaultHasTTY,
 				TmuxAvailable: editor.DefaultTmuxAvailable,
 			}
+			if htmlFlag {
+				deps.HTML = true
+				deps.OpenEditor = browserOpenEditor(defaultLaunchBrowser)
+				deps.AfterOutput = copyToClipboard(clipboard.WriteClipboard)
+			}
 
 			return runHistory(deps, cmd.OutOrStdout(), cmd.ErrOrStderr())
 		},
 	}
 
 	cmd.Flags().IntVarP(&n, "number", "n", 10, "表示する履歴の件数")
+	cmd.Flags().BoolVar(&htmlFlag, "html", false, "エディタの代わりにブラウザでインライン返信を書く")
 	cmd.Flags().StringVar(&outputFile, "_output", "", "")
 	cmd.Flags().MarkHidden("_output")
 
