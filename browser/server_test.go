@@ -85,7 +85,7 @@ func TestOpen_SubmitWritesFileAndStops(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "> REST を使う。\n\nGraphQL も\n\n> Redis を使う。"
+	want := "> REST を使う。\n\nGraphQL も\n\n> Redis を使う。\n"
 	if string(got) != want {
 		t.Errorf("file = %q, want %q", got, want)
 	}
@@ -154,7 +154,7 @@ func TestHandler_ComposeDoesNotSubmit(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", rec.Code)
 	}
-	want := "> REST を使う。\n\nGraphQL も"
+	want := "> REST を使う。\n\nGraphQL も\n"
 	if rec.Body.String() != want {
 		t.Errorf("body = %q, want %q", rec.Body.String(), want)
 	}

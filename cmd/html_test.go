@@ -41,7 +41,7 @@ func TestRun_HTML_WritesComposedToStdout(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	want := "> REST を使う。\n\nGraphQL も"
+	want := "> REST を使う。\n\nGraphQL も\n"
 	if stdout.String() != want {
 		t.Errorf("stdout = %q, want %q", stdout.String(), want)
 	}
@@ -66,7 +66,7 @@ func TestRunHistory_HTML(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	want := "> 三番目の回答\n\n返信"
+	want := "> 三番目の回答\n\n返信\n"
 	if stdout.String() != want {
 		t.Errorf("stdout = %q, want %q", stdout.String(), want)
 	}

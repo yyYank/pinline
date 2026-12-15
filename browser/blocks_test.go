@@ -44,14 +44,14 @@ func TestSplitBlocks_Empty(t *testing.T) {
 	}
 }
 
-// 返信のあるブロックだけ引用の後に返信が入り、空の返信は引用のみになること
+// 返信のあるブロックだけ引用の後に返信が入り、空の返信は引用のみになり、末尾は改行で終わること
 func TestCompose(t *testing.T) {
 	blocks := []Block{{Source: "REST を使う。"}, {Source: "Redis を使う。\n\n"}, {Source: "以上。"}}
 	replies := []string{"GraphQL とも比較して。", "  \n", ""}
 
 	got := Compose(blocks, replies)
 
-	want := "> REST を使う。\n\nGraphQL とも比較して。\n\n> Redis を使う。\n\n> 以上。"
+	want := "> REST を使う。\n\nGraphQL とも比較して。\n\n> Redis を使う。\n\n> 以上。\n"
 	if got != want {
 		t.Errorf("Compose() = %q, want %q", got, want)
 	}
@@ -63,7 +63,7 @@ func TestCompose_FewerReplies(t *testing.T) {
 
 	got := Compose(blocks, []string{"返信"})
 
-	want := "> a\n\n返信\n\n> b"
+	want := "> a\n\n返信\n\n> b\n"
 	if got != want {
 		t.Errorf("Compose() = %q, want %q", got, want)
 	}

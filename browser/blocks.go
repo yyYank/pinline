@@ -50,6 +50,7 @@ func SplitBlocks(src string) []Block {
 
 // Compose はブロックと返信を、引用の直後に返信を置くインライン返信形式の
 // Markdown へ組み立てる。空白だけの返信や足りない返信は引用のみにする。
+// 結果はエディタで保存したファイルと同じく改行で終わる。
 func Compose(blocks []Block, replies []string) string {
 	parts := make([]string, 0, len(blocks)*2)
 	for i, b := range blocks {
@@ -60,5 +61,8 @@ func Compose(blocks []Block, replies []string) string {
 			}
 		}
 	}
-	return strings.Join(parts, "\n\n")
+	if len(parts) == 0 {
+		return ""
+	}
+	return strings.Join(parts, "\n\n") + "\n"
 }
